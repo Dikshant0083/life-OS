@@ -1,0 +1,25 @@
+# OS & Editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Env & Secrets
+.env
+.env.local
+.env.*.local
+google-services.json
+GoogleService-Info.plist
+firebase-service-account.json
+
+# Java / Maven
+backend/target/
+*.jar
+*.log
+
+# Node / Expo
+mobile/node_modules/
+mobile/.expo/
+mobile/dist/
+mobile/web-build/
+*.tsbuildinfo

@@ -1,0 +1,63 @@
+{
+  "expo": {
+    "name": "LifeOS",
+    "slug": "lifeos",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "lifeos",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.lifeos.mobile"
+    },
+    "android": {
+      "package": "app.lifeos.mobile",
+      "permissions": ["android.permission.USE_EXACT_ALARM"],
+      "adaptiveIcon": {
+        "backgroundColor": "#0D4A3C",
+        "foregroundImage": "./assets/adaptive-icon.png"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#116350"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "LifeOS adds the photos you choose to your bills.",
+          "cameraPermission": "LifeOS uses the camera to take photos of your bills.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "isAndroidBackgroundLocationEnabled": true,
+          "locationWhenInUsePermission": "LifeOS uses your location for the place reminders you set."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "icon": "./assets/icon.png",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "3a870076-315f-4bc2-9564-d970acb734a3"
+      }
+    },
+    "owner": "dixu0083"
+  }
+}

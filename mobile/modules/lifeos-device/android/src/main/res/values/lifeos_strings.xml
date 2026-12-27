@@ -1,0 +1,5 @@
+<resources>
+  <string name="lifeos_limiter_name">LifeOS app limits</string>
+  <string name="lifeos_limiter_description">Counts the minutes you spend in the apps you choose, and goes to the home screen when their time for today is over. It only sees which app is open. It cannot read what is on your screen.</string>
+  <string name="lifeos_widget_name">LifeOS today</string>
+</resources>

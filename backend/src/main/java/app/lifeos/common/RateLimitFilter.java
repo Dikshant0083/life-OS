@@ -1,0 +1,46 @@
+package app.lifeos.common;
+
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+import java.io.IOException;
+import java.time.Instant;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+
+@Component
+public class RateLimitFilter extends OncePerRequestFilter {
+    private record Window(long epochMinute, AtomicInteger count) {}
+    private final Map<String, Window> windows = new ConcurrentHashMap<>();
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
+            throws ServletException, IOException {
+        String path = req.getRequestURI();
+        int limit = path.startsWith("/api/v1/auth/") ? 30 : (path.startsWith("/api/v1/ai/") ? 40 : 180);
+        String key = req.getRemoteAddr() + ":" + (path.startsWith("/api/v1/auth/") ? "auth" : "api");
+        long minute = Instant.now().getEpochSecond() / 60;
+
+        Window w = windows.compute(key, (k, existing) -> {
+            if (existing == null || existing.epochMinute() != minute) {
+                return new Window(minute, new AtomicInteger(1));
+            }
+            existing.count().incrementAndGet();
+            return existing;
+        });
+
+        if (w.count().get() > limit) {
+            res.setStatus(429);
+            res.setContentType(MediaType.APPLICATION_JSON_VALUE);
+            res.getWriter().write("{\"code\":\"RATE_LIMITED\",\"message\":\"Too many requests. Please slow down.\"}");
+            return;
+        }
+        chain.doFilter(req, res);
+    }
+}
