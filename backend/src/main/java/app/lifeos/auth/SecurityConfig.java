@@ -43,7 +43,7 @@ public class SecurityConfig {
 
     @Bean
     PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder(12);
+        return new BCryptPasswordEncoder(10) /* 12 took over 4 seconds on the free server */;
     }
 
     @Bean

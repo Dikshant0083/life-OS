@@ -49,12 +49,19 @@ class AppLimitService : AccessibilityService() {
     if (opened == current && screenOn) return
     // The keyboard, notification shade and system dialogs appear on top of an app that is still in use
     val keyboard = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)?.substringBefore('/')
-    if (opened == "android" || opened == "com.android.systemui" || opened == keyboard) return
+    if (opened == "android" || opened == "com.android.systemui" || opened == keyboard || !isApp(opened)) return
     bank()
     screenOn = true // also covers phones without a lock screen, which send no unlock event
     current = opened
     since = SystemClock.elapsedRealtime()
     check()
+  }
+
+  /** False for floating tools such as Samsung's edge panel or screenshot bar: the app under them is still in use. */
+  private fun isApp(name: String): Boolean {
+    val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+    return packageManager.getLaunchIntentForPackage(name) != null ||
+      packageManager.queryIntentActivities(home, 0).any { it.activityInfo.packageName == name }
   }
 
   /** Saves the time since the last call. */

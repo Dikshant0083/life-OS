@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
@@ -49,7 +50,7 @@ export default function HabitsScreen() {
 
   return (
     <SafeAreaView style={[ui.safe, { backgroundColor: t.bg }]}>
-      <ScrollView contentContainerStyle={[ui.scroll, { paddingBottom: 40 }]} keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScrollView bottomOffset={90} contentContainerStyle={[ui.scroll, { paddingBottom: 40 }]} keyboardShouldPersistTaps="handled">
         <ScreenHeader title="Habits" />
         {!data && <LoadState error={error} onRetry={refetch} />}
 
@@ -147,7 +148,7 @@ export default function HabitsScreen() {
             </View>
           </>
         )}
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

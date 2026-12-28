@@ -1,15 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -85,8 +83,7 @@ export default function AuthWelcomeScreen() {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.bg }]}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        <KeyboardAwareScrollView bottomOffset={90} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
           <View style={[ui.hero, styles.hero, { backgroundColor: t.hero }]}>
             <View style={[styles.mark, { backgroundColor: t.accent }]}>
               <Ionicons name="checkmark" size={30} color={t.onAccent} />
@@ -175,8 +172,7 @@ export default function AuthWelcomeScreen() {
               </Pressable>
             )}
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

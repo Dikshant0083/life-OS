@@ -37,6 +37,12 @@ public class ExpenseController {
         return ResponseEntity.status(HttpStatus.CREATED).body(expenseService.create(SecurityUtils.currentUserId(), req));
     }
 
+    /** Many at once, for the payments found in bank messages. Answers with how many were new. */
+    @PostMapping("/batch")
+    public ResponseEntity<Integer> createAll(@Valid @RequestBody ExpenseBatchRequest req) {
+        return ResponseEntity.ok(expenseService.createAll(SecurityUtils.currentUserId(), req.expenses()));
+    }
+
     @PutMapping("/{id}")
     public ResponseEntity<ExpenseResponse> update(@PathVariable UUID id, @Valid @RequestBody ExpenseRequest req) {
         return ResponseEntity.ok(expenseService.update(SecurityUtils.currentUserId(), id, req));

@@ -100,10 +100,11 @@ class NotificationService {
         List<TaskEntity> open = taskRepo.findByUserIdOrderByDueAtAscCreatedAtDesc(userId).stream().filter(t -> "PENDING".equals(t.getStatus())).toList();
         Map<UUID, String> titles = open.stream().collect(Collectors.toMap(TaskEntity::getId, TaskEntity::getTitle));
         for (TaskReminderEntity rem : reminderRepo.findByTaskIdInAndSentFalse(titles.keySet())) {
-            out.add(new NotificationController.ReminderDto("Task reminder", titles.get(rem.getTaskId()), afterQuiet(prefs, rem.getRemindAt().atZone(zone))));
+            out.add(new NotificationController.ReminderDto("Task reminder", titles.get(rem.getTaskId()), rem.getRemindAt())); // the user chose this time, so quiet hours do not move it
         }
 
         List<BillEntity> bills = billRepo.findByUserIdOrderByDueDateAsc(userId).stream().filter(b -> !"PAID".equals(b.getStatus())).toList();
+        List<TripAlert> trips = groupService.tripAlerts(userId, LocalDate.ofInstant(now, zone), 14);
         for (int i = 0; i < 14; i++) {
             LocalDate day = LocalDate.ofInstant(now, zone).plusDays(i);
             Instant at = afterQuiet(prefs, day.atTime(LocalTime.parse(prefs.getMorningBriefingTime())).atZone(zone));
@@ -112,7 +113,7 @@ class NotificationService {
                     out.add(new NotificationController.ReminderDto("Bill reminder", billText(b, day), at));
                 }
             }
-            groupService.tripAlerts(userId, day).forEach(t -> out.add(new NotificationController.ReminderDto("Trip countdown", t.text(), at)));
+            trips.stream().filter(t -> t.day().equals(day)).forEach(t -> out.add(new NotificationController.ReminderDto("Trip countdown", t.text(), at)));
             long tasks = open.stream().filter(t -> t.getDueAt() != null && LocalDate.ofInstant(t.getDueAt(), zone).equals(day)).count();
             if (tasks > 0) out.add(new NotificationController.ReminderDto("Good morning", tasks + (tasks == 1 ? " task today" : " tasks today"), at));
         }
@@ -131,8 +132,6 @@ class NotificationService {
             isolated("task reminder " + rem.getId(), () -> {
                 TaskEntity task = taskRepo.findById(rem.getTaskId()).filter(t -> "PENDING".equals(t.getStatus())).orElse(null);
                 if (task != null) {
-                    UserPreferencesEntity prefs = prefsRepo.findById(task.getUserId()).orElseGet(UserPreferencesEntity::new);
-                    if (isQuiet(prefs, now.atZone(zone(prefs)).toLocalTime())) return; // listed after quiet hours
                     deliver(task.getUserId(), "Task reminder", task.getTitle(), "TASK_REMINDER", task.getId());
                 }
                 rem.setSent(true);
@@ -157,7 +156,7 @@ class NotificationService {
                     if ("PAID".equals(bill.getStatus()) || !billReminderDue(bill.getDueDate(), bill.getReminderDaysBefore(), lastRun, today)) continue;
                     deliver(prefs.getUserId(), "Bill reminder", billText(bill, today), "BILL_REMINDER", bill.getId());
                 }
-                for (TripAlert trip : groupService.tripAlerts(prefs.getUserId(), today)) {
+                for (TripAlert trip : groupService.tripAlerts(prefs.getUserId(), today, 1)) {
                     deliver(prefs.getUserId(), "Trip countdown", trip.text(), "TRIP_ALERT", trip.groupId());
                 }
                 // A server that was off all morning should not send a "morning" briefing in the evening

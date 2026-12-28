@@ -18,13 +18,13 @@ services:
         sync: false
       - key: DATABASE_PASSWORD
         sync: false
-      # Open connections would keep the free database awake and use up its hours
+      # Opening a connection is slow on this small server, so keep it for a while; not for ever, so the free database can sleep
       - key: SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE
         value: 0
       - key: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE
         value: 5
       - key: SPRING_DATASOURCE_HIKARI_IDLE_TIMEOUT
-        value: 60000
+        value: 600000
       - key: JWT_SECRET
         generateValue: true
       - key: EXPOSE_DEV_CODES

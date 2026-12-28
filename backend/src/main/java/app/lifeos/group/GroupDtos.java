@@ -64,5 +64,5 @@ public final class GroupDtos {
             List<TripItemResponse> items
     ) {}
 
-    public record TripAlert(UUID groupId, String text) {}
+    public record TripAlert(UUID groupId, LocalDate day, String text) {}
 }

@@ -46,6 +46,7 @@ public class ExpenseEntity {
 
     public UUID getId() { return id; }
     public void setUserId(UUID userId) { this.userId = userId; }
+    public String getSourceRef() { return sourceRef; }
     public void setSourceRef(String sourceRef) { this.sourceRef = sourceRef; }
     public String getDirection() { return direction; }
     public void setDirection(String direction) { this.direction = direction; }

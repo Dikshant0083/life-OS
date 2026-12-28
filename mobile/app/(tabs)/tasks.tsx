@@ -8,6 +8,8 @@ import * as Haptics from 'expo-haptics';
 import { api } from '@/services/api';
 import { useTheme } from '@/theme/useTheme';
 import { ui } from '@/theme/styles';
+import { localDate } from '@/theme/tokens';
+import { remindOfTask } from '@/services/notifications';
 import { useAppStore } from '@/store/useAppStore';
 import { Priority, TaskResponse } from '@/types/api';
 import { Chips, Segmented } from '@/components/Choices';
@@ -20,6 +22,17 @@ const FILTERS = ['TODAY', 'UPCOMING', 'OVERDUE', 'ALL'] as const;
 const PRIORITIES: Priority[] = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'];
 const DEFAULT_CATEGORIES = ['Personal', 'Work', 'Education', 'Shopping', 'Health', 'Finance', 'Household', 'Travel'];
 const RECURRENCES = ['NONE', 'DAILY', 'WEEKDAYS', 'WEEKLY', 'MONTHLY', 'YEARLY'] as const;
+
+function inFilter(task: TaskResponse, filter: (typeof FILTERS)[number]): boolean {
+  if (filter === 'ALL') return true;
+  const today = localDate();
+  const due = task.dueAt ? localDate(new Date(task.dueAt)) : null;
+  const open = task.status === 'PENDING';
+  if (filter === 'OVERDUE') return open && due !== null && due < today;
+  if (filter === 'UPCOMING') return open && due !== null && due > today;
+  const doneToday = Boolean(task.completedAt) && localDate(new Date(task.completedAt!)) === today;
+  return (due === null || due <= today) && (open || doneToday);
+}
 
 export default function TasksScreen() {
   const t = useTheme();
@@ -39,10 +52,8 @@ export default function TasksScreen() {
   const [categoryName, setCategoryName] = useState('Personal');
   const [recurrence, setRecurrence] = useState<(typeof RECURRENCES)[number]>('NONE');
 
-  const { data: tasks = [] } = useQuery({
-    queryKey: ['tasks', filter],
-    queryFn: () => api.getTasks(filter),
-  });
+  // One list for all four filters, so switching between them is instant
+  const { data: tasks = [], isPending, error } = useQuery({ queryKey: ['tasks', 'ALL'], queryFn: () => api.getTasks('ALL') });
 
   const { data: categories } = useQuery({ queryKey: ['categories'], queryFn: api.getCategories });
   const categoryNames = categories?.map((c) => c.name).filter((n) => n !== 'Custom') ?? DEFAULT_CATEGORIES;
@@ -86,7 +97,8 @@ export default function TasksScreen() {
     return () => clearTimeout(id);
   }, [add]);
 
-  const onSaved = () => {
+  const onSaved = (saved?: TaskResponse | void) => {
+    if (saved?.dueAt) remindOfTask(saved.title, new Date(saved.dueAt)).catch((e) => console.warn('Reminder will be set later:', e));
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setModalOpen(false);
     qc.invalidateQueries({ queryKey: ['tasks'] });
@@ -115,12 +127,12 @@ export default function TasksScreen() {
               },
       });
     },
-    onSuccess: onSaved,
+    onSuccess: (saved) => onSaved(saved),
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => api.deleteTask(id),
-    onSuccess: onSaved,
+    onSuccess: () => onSaved(),
   });
 
   const confirmDelete = (task: TaskResponse) =>
@@ -135,8 +147,8 @@ export default function TasksScreen() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return q ? tasks.filter((item) => item.title.toLowerCase().includes(q)) : tasks;
-  }, [tasks, search]);
+    return tasks.filter((item) => inFilter(item, filter) && item.title.toLowerCase().includes(q));
+  }, [tasks, search, filter]);
 
   return (
     <SafeAreaView style={[ui.safe, { backgroundColor: t.bg }]} edges={['top']}>
@@ -170,7 +182,7 @@ export default function TasksScreen() {
         <SurfaceCard style={{ paddingVertical: 4 }}>
           {filtered.length === 0 ? (
             <Text style={[ui.body, { color: t.textMuted, textAlign: 'center', paddingVertical: 28 }]}>
-              No tasks here yet.
+              {isPending ? 'Loading your tasks...' : error && !tasks.length ? `Could not load your tasks. ${error.message}` : 'No tasks here yet.'}
             </Text>
           ) : (
             filtered.map((task, i) => (

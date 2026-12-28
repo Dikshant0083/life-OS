@@ -18,4 +18,4 @@ RUN java -Djarmode=tools -jar app.jar extract --destination /app/run && rm app.j
     -Dspring.jpa.hibernate.ddl-auto=none -Dspring.jpa.properties.hibernate.boot.allow_jdbc_metadata_access=false \
     -Dspring.jpa.database-platform=org.hibernate.dialect.PostgreSQLDialect -jar run/app.jar
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "run/app.jar"]
+ENTRYPOINT ["java", "-Djdk.httpclient.keepalive.timeout=600", "-jar", "run/app.jar"]

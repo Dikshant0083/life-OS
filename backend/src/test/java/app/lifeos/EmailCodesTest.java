@@ -26,6 +26,7 @@ class EmailCodesTest {
     @Test
     void theEmailedCodeResetsThePasswordButCannotBeGuessed() {
         assertThat(register("code@lifeos.app").devVerificationCode()).isNull(); // never in the response once email works
+        verify(mail, timeout(5000)).send(any(SimpleMailMessage.class)); // sent in the background
         ForgotPasswordRequest forgot = new ForgotPasswordRequest("code@lifeos.app");
         assertThat(auth.forgotPassword(forgot)).isNull();
         String code = lastCode();

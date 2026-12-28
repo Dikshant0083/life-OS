@@ -1,8 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,6 +8,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -43,8 +42,10 @@ export default function AiAssistantModal() {
   const t = useTheme();
   const qc = useQueryClient();
   const [input, setInput] = useState('');
+  const list = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const showLatest = () => list.current?.scrollToEnd();
   const [convId, setConvId] = useState<string | undefined>();
-  const [remaining, setRemaining] = useState<number>(20);
+  const [remaining, setRemaining] = useState<number>(100);
   const [messages, setMessages] = useState<ChatBubble[]>([
     {
       id: 'welcome',
@@ -108,7 +109,7 @@ export default function AiAssistantModal() {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.bg }]}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <View style={[styles.header, { borderBottomColor: t.border }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <View style={[styles.aiIcon, { backgroundColor: t.accent }]}>
@@ -124,7 +125,13 @@ export default function AiAssistantModal() {
           </Pressable>
         </View>
 
-        <ScrollView contentContainerStyle={styles.chatList}>
+        <ScrollView
+          ref={list}
+          contentContainerStyle={styles.chatList}
+          keyboardShouldPersistTaps="handled"
+          onContentSizeChange={showLatest}
+          onLayout={showLatest} // the keyboard makes the list shorter
+        >
           {messages.map((m) => (
             <View key={m.id} style={{ gap: 8 }}>
               <View

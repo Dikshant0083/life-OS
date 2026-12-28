@@ -13,7 +13,6 @@ import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -203,21 +202,24 @@ public class GroupService {
         return toResponse(g, userId);
     }
 
-    /** Countdown messages for trips that start 7, 5, 3 or 1 days from today, or today. */
+    /** Countdown messages for trips that start in 7, 5, 3 or 1 days or today, for each of the given days. */
     @Transactional(readOnly = true)
-    public List<TripAlert> tripAlerts(UUID userId, LocalDate today) {
-        List<LocalDate> days = Stream.of(7, 5, 3, 1, 0).map(today::plusDays).toList();
-        return groupRepo.findJoinedStartingOn(userId, days).stream().map(g -> {
-            String place = g.destination != null ? g.destination : g.name;
-            String text = switch ((int) ChronoUnit.DAYS.between(today, g.startDate)) {
-                case 7 -> "7 days left! Time to start packing for " + place + ".";
-                case 5 -> "5 days left. " + place + " is getting closer!";
-                case 3 -> "3 days left to your amazing trip. " + place + " is calling you!";
-                case 1 -> "Your trip to " + place + " starts tomorrow! Bags packed?";
-                default -> "Today is the day. Have an amazing trip to " + place + "!";
-            };
-            return new TripAlert(g.id, text);
-        }).toList();
+    public List<TripAlert> tripAlerts(UUID userId, LocalDate from, int days) {
+        return groupRepo.findJoined(userId).stream().filter(g -> g.startDate != null)
+                .flatMap(g -> Stream.of(7, 5, 3, 1, 0)
+                        .filter(left -> !g.startDate.minusDays(left).isBefore(from) && g.startDate.minusDays(left).isBefore(from.plusDays(days)))
+                        .map(left -> new TripAlert(g.id, g.startDate.minusDays(left), countdown(left, g.destination != null ? g.destination : g.name))))
+                .toList();
+    }
+
+    private static String countdown(int daysLeft, String place) {
+        return switch (daysLeft) {
+            case 7 -> "7 days left! Time to start packing for " + place + ".";
+            case 5 -> "5 days left. " + place + " is getting closer!";
+            case 3 -> "3 days left to your amazing trip. " + place + " is calling you!";
+            case 1 -> "Your trip to " + place + " starts tomorrow! Bags packed?";
+            default -> "Today is the day. Have an amazing trip to " + place + "!";
+        };
     }
 
     private GroupEntity apply(GroupEntity g, GroupRequest req) {

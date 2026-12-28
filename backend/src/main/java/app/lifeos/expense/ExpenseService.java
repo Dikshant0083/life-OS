@@ -10,7 +10,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.YearMonth;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 public class ExpenseService {
@@ -43,11 +46,29 @@ public class ExpenseService {
             var saved = expenseRepo.findByUserIdAndSourceRef(userId, req.sourceRef());
             if (saved.isPresent()) return toResponse(saved.get());
         }
+        return save(blank(userId, req, prefs(userId).getCurrency()), req);
+    }
+
+    @Transactional
+    public int createAll(UUID userId, List<ExpenseRequest> reqs) {
+        List<String> refs = reqs.stream().map(ExpenseRequest::sourceRef).filter(Objects::nonNull).toList();
+        Set<String> seen = expenseRepo.findByUserIdAndSourceRefIn(userId, refs).stream().map(ExpenseEntity::getSourceRef).collect(Collectors.toSet());
+        String currency = prefs(userId).getCurrency();
+        int added = 0;
+        for (ExpenseRequest req : reqs) {
+            if (req.sourceRef() != null && !seen.add(req.sourceRef())) continue;
+            save(blank(userId, req, currency), req);
+            added++;
+        }
+        return added;
+    }
+
+    private ExpenseEntity blank(UUID userId, ExpenseRequest req, String currency) {
         ExpenseEntity e = new ExpenseEntity();
         e.setUserId(userId);
         e.setSourceRef(req.sourceRef());
-        e.setCurrency(prefs(userId).getCurrency());
-        return save(e, req);
+        e.setCurrency(currency);
+        return e;
     }
 
     @Transactional

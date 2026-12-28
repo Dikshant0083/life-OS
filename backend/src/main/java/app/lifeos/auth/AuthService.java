@@ -78,13 +78,13 @@ public class AuthService {
         user = userRepo.save(user);
 
         createDefaultPreferences(user, req.timezone(), req.currency());
-        String code = null;
-        try {
-            code = createVerificationCode(user, "EMAIL_VERIFY", 15);
-        } catch (ApiException e) {
-            // The account is still made; the code screen can send the code again
-        }
-        return issueSession(user, code);
+        String code = newCode(user, "EMAIL_VERIFY", 15);
+        if (mailHost.isBlank()) return issueSession(user, deliverCode(email, code, 15));
+        // Signing up does not wait for the email. If it fails, the code screen can send the code again.
+        Thread.startVirtualThread(() -> {
+            try { deliverCode(email, code, 15); } catch (ApiException e) { /* logged by deliverCode */ }
+        });
+        return issueSession(user, null);
     }
 
     @Transactional
@@ -94,6 +94,7 @@ public class AuthService {
         if (user.getPasswordHash() == null || !passwordEncoder.matches(req.password(), user.getPasswordHash())) {
             throw ApiException.unauthorized("Invalid email or password");
         }
+        if (user.getPasswordHash().startsWith("$2a$12$")) user.setPasswordHash(passwordEncoder.encode(req.password())); // makes the next sign-in faster
         return issueSession(user, null);
     }
 
@@ -242,6 +243,10 @@ public class AuthService {
         if (verifyRepo.countByUserIdAndTokenTypeAndCreatedAtAfter(user.getId(), type, Instant.now().minus(1, ChronoUnit.HOURS)) >= 5) {
             throw ApiException.tooManyRequests("Too many codes were sent. Try again in an hour");
         }
+        return deliverCode(user.getEmail(), newCode(user, type, minutesValid), minutesValid);
+    }
+
+    private String newCode(UserEntity user, String type, int minutesValid) {
         String code = String.format("%06d", random.nextInt(1_000_000));
         VerificationTokenEntity vt = new VerificationTokenEntity();
         vt.setUserId(user.getId());
@@ -249,7 +254,7 @@ public class AuthService {
         vt.setCodeHash(jwtService.sha256(code));
         vt.setExpiresAt(Instant.now().plus(minutesValid, ChronoUnit.MINUTES));
         verifyRepo.save(vt);
-        return deliverCode(user.getEmail(), code, minutesValid);
+        return code;
     }
 
     /** Emails the code. Returns it only when no mail server is set and dev codes are explicitly enabled. */

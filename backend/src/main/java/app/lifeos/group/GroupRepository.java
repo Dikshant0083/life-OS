@@ -2,7 +2,6 @@ package app.lifeos.group;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
-import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -13,9 +12,6 @@ interface GroupRepository extends JpaRepository<GroupEntity, UUID> {
 
     @Query(JOINED + " order by g.createdAt desc")
     List<GroupEntity> findJoined(UUID userId);
-
-    @Query(JOINED + " and g.startDate in ?2")
-    List<GroupEntity> findJoinedStartingOn(UUID userId, Collection<LocalDate> days);
 
     @Query(JOINED + " and g.id = ?2")
     Optional<GroupEntity> findJoinedById(UUID userId, UUID id);

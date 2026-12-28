@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
@@ -40,7 +41,7 @@ export default function LimitsScreen() {
 
   return (
     <SafeAreaView style={[ui.safe, { backgroundColor: t.bg }]}>
-      <ScrollView contentContainerStyle={[ui.scroll, { paddingBottom: 40 }]} keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScrollView bottomOffset={90} contentContainerStyle={[ui.scroll, { paddingBottom: 40 }]} keyboardShouldPersistTaps="handled">
         <ScreenHeader title="App limits" />
         {!device && <NeedsAndroidApp />}
         {device && !data && <ActivityIndicator color={t.primary} />}
@@ -106,7 +107,7 @@ export default function LimitsScreen() {
             </SurfaceCard>
           </>
         )}
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       <Sheet visible={Boolean(chosen)} title={chosen?.name ?? ''} onClose={() => setChosen(null)}>
         <Text style={[ui.label, { color: t.text }]}>Time allowed each day</Text>
@@ -118,6 +119,12 @@ export default function LimitsScreen() {
             device!.setLimit(chosen!.packageName, m === NO_LIMIT ? null : Number(m));
             setChosen(null);
             refetch();
+            if (m !== NO_LIMIT && !data?.on) {
+              Alert.alert('App limits are off', 'Your limit is saved, but it only works after you turn on LifeOS app limits in the phone settings.', [
+                { text: 'Not now', style: 'cancel' },
+                { text: 'Open settings', onPress: () => Linking.sendIntent('android.settings.ACCESSIBILITY_SETTINGS') },
+              ]);
+            }
           }}
         />
         <Text style={[ui.small, { color: t.textMuted }]}>

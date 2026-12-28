@@ -231,7 +231,7 @@ export default function ProfileScreen() {
               <View style={ui.row}>
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: t.text, fontWeight: '600' }}>Quiet hours</Text>
-                  <Text style={{ color: t.textMuted, fontSize: 13 }}>Reminders wait until quiet hours end</Text>
+                  <Text style={{ color: t.textMuted, fontSize: 13 }}>Task reminders still ring at the time you chose. Other reminders wait until quiet hours end.</Text>
                 </View>
                 <Switch
                   accessibilityLabel="Quiet hours"

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -43,8 +44,7 @@ export default function VerifyCodeScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        <KeyboardAwareScrollView bottomOffset={90} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
           <Text style={[ui.h1, { color: t.text }]}>{isReset ? 'Reset password' : 'Verify your email'}</Text>
 
           {isReset && submitMutation.isSuccess ? (
@@ -114,8 +114,7 @@ export default function VerifyCodeScreen() {
           <Pressable accessibilityRole="button" onPress={() => router.back()} style={{ alignItems: 'center', padding: 8 }}>
             <Text style={{ color: t.textMuted, fontWeight: '600' }}>{isReset ? 'Back to sign in' : 'Later'}</Text>
           </Pressable>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

@@ -4,6 +4,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useAppStore } from '@/store/useAppStore';
 import { useTheme } from '@/theme/useTheme';
@@ -11,6 +12,7 @@ import { QuickCaptureModal } from '@/components/QuickCaptureModal';
 import { logFocusSessions } from '@/services/focusLog';
 import { scheduleReminders } from '@/services/notifications';
 import { watchPlacesOf } from '@/services/places';
+import { forgetScreens, restoreScreens, saveScreens } from '@/services/savedScreens';
 import { syncSms } from '@/services/smsExpenses';
 import { device } from '../modules/lifeos-device';
 
@@ -27,7 +29,7 @@ const queryClient: QueryClient = new QueryClient({
     onSuccess: () => {
       clearTimeout(changed);
       const { user, offlineDemoMode } = useAppStore.getState();
-      if (user && !offlineDemoMode) changed = setTimeout(updateReminders, 2000);
+      if (user && !offlineDemoMode) changed = setTimeout(updateReminders, 500);
     },
   }),
   defaultOptions: {
@@ -58,7 +60,9 @@ export default function RootLayout() {
   }, [hydrated, accountId]);
 
   useEffect(() => {
-    if (!hydrated || !userId) return;
+    if (!hydrated) return;
+    if (!userId) return void forgetScreens();
+    restoreScreens(queryClient, userId);
     const refresh = () => {
       updateReminders();
       syncSms()
@@ -66,13 +70,17 @@ export default function RootLayout() {
         .catch((e) => console.warn('Bank messages will be read later:', e));
     };
     refresh();
-    const sub = AppState.addEventListener('change', (state) => state === 'active' && refresh());
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refresh();
+      else if (useAppStore.getState().user) saveScreens(queryClient, userId);
+    });
     return () => sub.remove();
   }, [hydrated, userId]);
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
+        <KeyboardProvider>
         <QueryClientProvider client={queryClient}>
           <StatusBar style={theme.mode === 'DARK' ? 'light' : 'dark'} />
           <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
@@ -91,6 +99,7 @@ export default function RootLayout() {
             </View>
           )}
         </QueryClientProvider>
+        </KeyboardProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

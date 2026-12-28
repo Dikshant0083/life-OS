@@ -1,5 +1,6 @@
 package app.lifeos.expense;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -17,6 +18,8 @@ public final class ExpenseDtos {
             @NotNull LocalDate spentOn,
             @Size(min = 1, max = 64) String sourceRef
     ) {}
+
+    public record ExpenseBatchRequest(@NotNull @Size(min = 1, max = 200) List<@NotNull @Valid ExpenseRequest> expenses) {}
 
     /** A null amount removes the budget. */
     public record BudgetRequest(@DecimalMin("0.01") @Digits(integer = 12, fraction = 2) BigDecimal amount) {}

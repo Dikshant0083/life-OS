@@ -55,6 +55,9 @@ export type ExpenseInput = Omit<ExpenseResponse, 'id' | 'currency'> & { sourceRe
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8080/api/v1';
 
+/** Always the newest release on GitHub */
+export const APP_DOWNLOAD_URL = 'https://github.com/Dikshant0083/life-OS/releases/latest/download/LifeOS.apk';
+
 // In-memory offline fallback for instant Firebase Test User preview even when local backend is stopped
 const todayStr = new Date().toISOString().slice(0, 10);
 const demoState: {
@@ -545,6 +548,8 @@ export const api = {
       return saved;
     }
   },
+
+  saveExpenses: (expenses: ExpenseInput[]) => send<unknown>('POST', '/expenses/batch', { expenses }),
 
   async deleteExpense(id: string): Promise<void> {
     try {

@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
-import { api } from '@/services/api';
+import { api, APP_DOWNLOAD_URL } from '@/services/api';
 import { useTheme } from '@/theme/useTheme';
 import { ui } from '@/theme/styles';
 import {
@@ -157,7 +158,7 @@ export default function GroupScreen() {
     try {
       const { code } = await api.inviteMember(id, m.id);
       await Share.share({
-        message: `Hi ${m.name}, join "${group.name}" on LifeOS. Open ${trip ? 'Trips' : 'Split'}, tap "Join with a code" and enter ${code}`,
+        message: `Hi ${m.name}, join "${group.name}" on LifeOS. Open ${trip ? 'Trips' : 'Split'}, tap "Join with a code" and enter ${code}\n\nGet the app (Android): ${APP_DOWNLOAD_URL}`,
       });
     } catch (e) {
       Alert.alert('Could not invite', (e as Error).message);
@@ -212,7 +213,7 @@ export default function GroupScreen() {
 
   return (
     <SafeAreaView style={[ui.safe, { backgroundColor: t.bg }]}>
-      <ScrollView contentContainerStyle={[ui.scroll, { paddingBottom: 40 }]} keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScrollView bottomOffset={90} contentContainerStyle={[ui.scroll, { paddingBottom: 40 }]} keyboardShouldPersistTaps="handled">
         <ScreenHeader title={group.name}>
           <Pressable
             accessibilityRole="button"
@@ -424,7 +425,7 @@ export default function GroupScreen() {
             </Pressable>
           </>
         )}
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       <GroupForm visible={sheet === 'edit'} trip={trip} group={group} onClose={() => setSheet(null)} onSaved={() => setSheet(null)} />
 

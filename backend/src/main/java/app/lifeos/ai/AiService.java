@@ -53,7 +53,7 @@ public class AiService {
     private final ExpenseService expenseService;
     private final UserPreferencesRepository prefsRepo;
 
-    @Value("${lifeos.ai.free-daily-limit:20}")
+    @Value("${lifeos.ai.free-daily-limit:100}")
     private int freeDailyLimit;
 
     @Value("${lifeos.ai.plus-daily-limit:200}")

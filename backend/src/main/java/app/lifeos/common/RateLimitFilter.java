@@ -23,8 +23,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
             throws ServletException, IOException {
         String path = req.getRequestURI();
-        int limit = path.startsWith("/api/v1/auth/") ? 30 : (path.startsWith("/api/v1/ai/") ? 40 : 180);
-        String key = req.getRemoteAddr() + ":" + (path.startsWith("/api/v1/auth/") ? "auth" : "api");
+        // Each kind is counted on its own: loading a few screens must not use up the chat's limit
+        String kind = path.startsWith("/api/v1/auth/") ? "auth" : path.startsWith("/api/v1/ai/") ? "ai" : "api";
+        int limit = switch (kind) { case "auth" -> 30; case "ai" -> 40; default -> 180; };
+        String key = req.getRemoteAddr() + ":" + kind;
         long minute = Instant.now().getEpochSecond() / 60;
 
         Window w = windows.compute(key, (k, existing) -> {

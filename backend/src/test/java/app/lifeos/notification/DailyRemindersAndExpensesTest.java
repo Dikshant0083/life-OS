@@ -71,10 +71,10 @@ class DailyRemindersAndExpensesTest {
         service.runMorningReminders(id(token), at(day, 8, 1));
         assertThat(bodies(token)).containsExactlyInAnyOrder("Rent (₹18500) is due today", "1 task today");
 
-        service.dispatchDueTaskReminders(id(token), at(day, 23, 1)); // quiet hours: held
+        service.dispatchDueTaskReminders(id(token), at(day, 22, 59));
         assertThat(bodies(token)).doesNotContain("Late call");
-        service.dispatchDueTaskReminders(id(token), at(day.plusDays(1), 7, 0));
-        service.dispatchDueTaskReminders(id(token), at(day.plusDays(1), 7, 1));
+        service.dispatchDueTaskReminders(id(token), at(day, 23, 1));
+        service.dispatchDueTaskReminders(id(token), at(day, 23, 2));
         assertThat(bodies(token)).filteredOn("Late call"::equals).hasSize(1);
 
         call(post("/api/v1/notifications/read-all"), token, "", 204);
@@ -95,7 +95,7 @@ class DailyRemindersAndExpensesTest {
     }
 
     @Test
-    void thePhoneGetsTheComingRemindersOutsideQuietHours() throws Exception {
+    void thePhoneGetsTheComingReminders() throws Exception {
         String token = register("phone@lifeos.app"); // briefing 08:00, quiet 22:30 - 07:00
         LocalDate day = LocalDate.now(IST).plusDays(5);
         call(post("/api/v1/bills"), token, "{\"name\":\"Rent\",\"category\":\"RENT\",\"amount\":18500,\"reminderDaysBefore\":2,\"dueDate\":\"" + day + "\"}", 201);
@@ -110,7 +110,7 @@ class DailyRemindersAndExpensesTest {
                 "Rent (₹18500) is due today @ " + at(day, 8, 0),
                 "1 task today @ " + at(day, 8, 0),
                 "Rent (₹18500) is overdue @ " + at(day.plusDays(1), 8, 0),
-                "Late call @ " + at(day.plusDays(1), 7, 0));
+                "Late call @ " + at(day, 23, 0)); // the chosen time, also in quiet hours
         assertThat(call(get("/api/v1/reminders"), register("phone2@lifeos.app"), "", 200)).isEmpty();
     }
 
@@ -122,6 +122,11 @@ class DailyRemindersAndExpensesTest {
         assertThat(call(post("/api/v1/expenses"), token, body, 201).get("id").asText()).isEqualTo(first);
         assertThat(call(post("/api/v1/expenses"), register("sms2@lifeos.app"), body, 201).get("id").asText()).isNotEqualTo(first);
         assertThat(call(get("/api/v1/expenses?month=2026-12"), token, "", 200).get("expenses")).hasSize(1);
+
+        String batch = "{\"expenses\":[" + body + "," + body.replace("634512345678", "1") + "," + body.replace("634512345678", "1") + "]}";
+        assertThat(call(post("/api/v1/expenses/batch"), token, batch, 200).asInt()).isEqualTo(1);
+        assertThat(call(get("/api/v1/expenses?month=2026-12"), token, "", 200).get("expenses")).hasSize(2);
+        call(post("/api/v1/expenses/batch"), token, batch.replace("FOOD", "NOPE"), 400);
     }
 
     @Test

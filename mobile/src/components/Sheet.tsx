@@ -1,5 +1,6 @@
 import React from 'react';
-import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/useTheme';
@@ -17,7 +18,7 @@ export function Sheet({ visible, title, onClose, children }: Props) {
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior="padding" style={styles.backdrop}>
+      <View style={styles.backdrop}>
         <View style={[styles.sheet, { backgroundColor: t.surface }]}>
           <View style={styles.header}>
             <Text style={[styles.title, { color: t.text }]}>{title}</Text>
@@ -30,20 +31,21 @@ export function Sheet({ visible, title, onClose, children }: Props) {
               <Ionicons name="close" size={22} color={t.text} />
             </Pressable>
           </View>
-          <ScrollView
+          <KeyboardAwareScrollView
+            bottomOffset={90} // the field and the button under it
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={[styles.content, { paddingBottom: 20 + insets.bottom }]}
           >
             {children}
-          </ScrollView>
+          </KeyboardAwareScrollView>
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(4, 16, 12, 0.6)', justifyContent: 'flex-end' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.6)', justifyContent: 'flex-end' },
   sheet: { borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: '90%' },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, paddingBottom: 12 },
   title: { fontSize: 22, fontWeight: '700', flex: 1 },
