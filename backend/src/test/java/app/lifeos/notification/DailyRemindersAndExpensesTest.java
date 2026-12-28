@@ -115,6 +115,17 @@ class DailyRemindersAndExpensesTest {
     }
 
     @Test
+    void aDailyTaskRingsOnEveryComingDayEvenWhenItWasNotDone() throws Exception {
+        String token = register("daily@lifeos.app");
+        LocalDate day = LocalDate.now(IST);
+        call(post("/api/v1/tasks"), token, "{\"title\":\"Java\",\"dueAt\":\"" + at(day.minusDays(2), 0, 10) + "\",\"recurrence\":{\"frequency\":\"DAILY\"}}", 201);
+        List<String> times = new ArrayList<>();
+        call(get("/api/v1/reminders"), token, "", 200).forEach(x -> { if (x.get("body").asText().equals("Java")) times.add(x.get("at").asText()); });
+        assertThat(times).contains(at(day.plusDays(1), 0, 10).toString(), at(day.plusDays(13), 0, 10).toString()).doesNotHaveDuplicates();
+        assertThat(times).hasSizeBetween(13, 14); // today's is over, except in the first minutes after midnight
+    }
+
+    @Test
     void theSameBankPaymentIsSavedOnce() throws Exception {
         String token = register("sms@lifeos.app");
         String body = expense("SPENT", "250", "FOOD", "2026-12-12").replace("}", ",\"sourceRef\":\"S:634512345678\"}");

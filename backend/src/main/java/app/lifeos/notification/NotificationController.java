@@ -11,6 +11,9 @@ import app.lifeos.dashboard.DashboardDtos.TodayDashboardResponse;
 import app.lifeos.dashboard.DashboardService;
 import app.lifeos.group.GroupDtos.TripAlert;
 import app.lifeos.group.GroupService;
+import app.lifeos.task.RecurrenceEngine;
+import app.lifeos.task.RecurrenceRuleEntity;
+import app.lifeos.task.RecurrenceRuleRepository;
 import app.lifeos.task.TaskEntity;
 import app.lifeos.task.TaskReminderEntity;
 import app.lifeos.task.TaskReminderRepository;
@@ -29,6 +32,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -43,6 +47,8 @@ class NotificationService {
     private final BillRepository billRepo;
     private final DashboardService dashboardService;
     private final GroupService groupService;
+    private final RecurrenceRuleRepository ruleRepo;
+    private final RecurrenceEngine recurrenceEngine;
     private final TransactionTemplate tx;
 
     NotificationService(
@@ -53,6 +59,8 @@ class NotificationService {
             BillRepository billRepo,
             DashboardService dashboardService,
             GroupService groupService,
+            RecurrenceRuleRepository ruleRepo,
+            RecurrenceEngine recurrenceEngine,
             TransactionTemplate tx
     ) {
         this.notifRepo = notifRepo;
@@ -62,6 +70,8 @@ class NotificationService {
         this.billRepo = billRepo;
         this.dashboardService = dashboardService;
         this.groupService = groupService;
+        this.ruleRepo = ruleRepo;
+        this.recurrenceEngine = recurrenceEngine;
         this.tx = tx;
     }
 
@@ -101,6 +111,20 @@ class NotificationService {
         Map<UUID, String> titles = open.stream().collect(Collectors.toMap(TaskEntity::getId, TaskEntity::getTitle));
         for (TaskReminderEntity rem : reminderRepo.findByTaskIdInAndSentFalse(titles.keySet())) {
             out.add(new NotificationController.ReminderDto("Task reminder", titles.get(rem.getTaskId()), rem.getRemindAt())); // the user chose this time, so quiet hours do not move it
+        }
+
+        // A repeating task also rings on its next days when an earlier one was not ticked off
+        Map<UUID, RecurrenceRuleEntity> rules = ruleRepo.findAllById(open.stream().map(TaskEntity::getRecurrenceRuleId).filter(Objects::nonNull).toList())
+                .stream().filter(RecurrenceRuleEntity::isActive).collect(Collectors.toMap(RecurrenceRuleEntity::getId, r -> r));
+        LocalDate last = LocalDate.ofInstant(now, zone).plusDays(13);
+        for (TaskEntity t : open) {
+            RecurrenceRuleEntity rule = rules.get(t.getRecurrenceRuleId());
+            if (rule == null || t.getDueAt() == null) continue;
+            ZonedDateTime due = t.getDueAt().atZone(zone);
+            LocalDate day = recurrenceEngine.nextOccurrence(rule, due.toLocalDate());
+            for (; day != null && !day.isAfter(last); day = recurrenceEngine.nextOccurrence(rule, day)) {
+                out.add(new NotificationController.ReminderDto("Task reminder", t.getTitle(), day.atTime(due.toLocalTime()).atZone(zone).toInstant()));
+            }
         }
 
         List<BillEntity> bills = billRepo.findByUserIdOrderByDueDateAsc(userId).stream().filter(b -> !"PAID".equals(b.getStatus())).toList();
