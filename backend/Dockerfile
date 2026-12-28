@@ -2,6 +2,8 @@ FROM eclipse-temurin:21-jdk-alpine AS build
 WORKDIR /app
 COPY pom.xml .
 COPY src ./src
+# Maven Central often refuses shared build servers such as Render's (429 Too Many Requests), so use Google's mirror of it
+RUN mkdir -p /root/.m2 && echo '<settings><mirrors><mirror><id>google</id><mirrorOf>central</mirrorOf><url>https://maven-central.storage-download.googleapis.com/maven2</url></mirror></mirrors></settings>' > /root/.m2/settings.xml
 RUN apk add --no-cache maven && mvn -B -DskipTests package
 
 FROM eclipse-temurin:21-jre-alpine
