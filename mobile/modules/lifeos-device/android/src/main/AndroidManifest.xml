@@ -15,8 +15,7 @@
     </intent>
   </queries>
 
-  <!-- Plain http is needed while the server is a laptop on the home Wi-Fi; remove it once the server is online with https -->
-  <application android:usesCleartextTraffic="true">
+  <application>
     <service
       android:name=".AppLimitService"
       android:exported="true"

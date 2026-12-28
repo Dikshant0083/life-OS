@@ -15,7 +15,6 @@ import { Chips, Segmented } from '@/components/Choices';
 import { Sheet } from '@/components/Sheet';
 import { SurfaceCard } from '@/components/SurfaceCard';
 import { Pill } from '@/components/Pill';
-import { ServerAddress } from '@/components/ServerAddress';
 
 const CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD', 'AUD', 'CAD'];
 const TIMEZONES = [
@@ -285,7 +284,6 @@ export default function ProfileScreen() {
             </Text>
           </Pressable>
         </SurfaceCard>
-        <ServerAddress />
       </ScrollView>
 
       <Sheet visible={sheet === 'name'} title="Your name" onClose={() => setSheet(null)}>

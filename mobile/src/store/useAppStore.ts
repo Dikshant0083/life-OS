@@ -7,7 +7,6 @@ const REFRESH_KEY = 'lifeos_refresh_token';
 const USER_KEY = 'lifeos_user_json';
 const OFFLINE_DEMO_KEY = 'lifeos_offline_demo';
 const THEME_KEY = 'lifeos_theme';
-const SERVER_KEY = 'lifeos_server_url';
 
 interface FocusState {
   activeTaskId: string | null;
@@ -26,8 +25,6 @@ interface AppState {
   user: UserSummary | null;
   offlineDemoMode: boolean;
   themePreference: 'SYSTEM' | 'LIGHT' | 'DARK';
-  /** Replaces the server address built into the app */
-  serverUrl: string | null;
   quickCaptureOpen: boolean;
   focus: FocusState;
 
@@ -35,7 +32,6 @@ interface AppState {
   setSession: (access: string, refresh: string, user: UserSummary, offlineDemo?: boolean) => Promise<void>;
   clearSession: () => Promise<void>;
   setThemePreference: (theme: 'SYSTEM' | 'LIGHT' | 'DARK') => void;
-  setServerUrl: (url: string | null) => void;
   setQuickCaptureOpen: (open: boolean) => void;
   startFocus: (taskId: string, title: string, minutes?: number) => void;
   tickFocus: () => void;
@@ -50,7 +46,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   user: null,
   offlineDemoMode: false,
   themePreference: 'SYSTEM',
-  serverUrl: null,
   quickCaptureOpen: false,
   focus: {
     activeTaskId: null,
@@ -63,13 +58,12 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   hydrate: async () => {
     try {
-      const [accessToken, refreshToken, userJson, demoFlag, theme, serverUrl] = await Promise.all([
+      const [accessToken, refreshToken, userJson, demoFlag, theme] = await Promise.all([
         SecureStore.getItemAsync(ACCESS_KEY),
         SecureStore.getItemAsync(REFRESH_KEY),
         SecureStore.getItemAsync(USER_KEY),
         SecureStore.getItemAsync(OFFLINE_DEMO_KEY),
         SecureStore.getItemAsync(THEME_KEY),
-        SecureStore.getItemAsync(SERVER_KEY),
       ]);
       set({
         hydrated: true,
@@ -78,7 +72,6 @@ export const useAppStore = create<AppState>((set, get) => ({
         user: userJson ? (JSON.parse(userJson) as UserSummary) : null,
         offlineDemoMode: demoFlag === 'true',
         themePreference: theme === 'LIGHT' || theme === 'DARK' ? theme : 'SYSTEM',
-        serverUrl: serverUrl || null,
       });
     } catch {
       set({ hydrated: true });
@@ -108,10 +101,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   setThemePreference: (themePreference) => {
     set({ themePreference });
     SecureStore.setItemAsync(THEME_KEY, themePreference).catch(() => {}); // only the choice is lost on restart
-  },
-  setServerUrl: (serverUrl) => {
-    set({ serverUrl });
-    SecureStore.setItemAsync(SERVER_KEY, serverUrl ?? '').catch(() => {}); // only the choice is lost on restart
   },
   setQuickCaptureOpen: (quickCaptureOpen) => set({ quickCaptureOpen }),
 

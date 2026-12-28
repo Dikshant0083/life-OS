@@ -20,7 +20,6 @@ import { api } from '@/services/api';
 import { isFirebaseConfigured, signInWithFirebaseEmail } from '@/services/firebase';
 import { ui } from '@/theme/styles';
 import { Segmented } from '@/components/Choices';
-import { ServerAddress } from '@/components/ServerAddress';
 
 const MODES = ['EMAIL', 'TEST_USER'] as const;
 
@@ -176,7 +175,6 @@ export default function AuthWelcomeScreen() {
               </Pressable>
             )}
           </View>
-          <ServerAddress />
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

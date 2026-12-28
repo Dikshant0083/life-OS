@@ -7,6 +7,9 @@ services:
     region: singapore
     dockerContext: ./backend
     dockerfilePath: ./backend/Dockerfile
+    buildFilter: # app-only changes must not restart the server
+      paths:
+        - backend/**
     healthCheckPath: /actuator/health/liveness # does not wake the database
     envVars:
       - key: DATABASE_URL # jdbc:postgresql://<neon host>/<database>?sslmode=require

@@ -53,8 +53,7 @@ export interface GroupInput {
 /** sourceRef: the bank's reference, for entries read from an SMS */
 export type ExpenseInput = Omit<ExpenseResponse, 'id' | 'currency'> & { sourceRef?: string };
 
-export const serverAddress = () =>
-  useAppStore.getState().serverUrl || process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8080/api/v1';
+const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8080/api/v1';
 
 // In-memory offline fallback for instant Firebase Test User preview even when local backend is stopped
 const todayStr = new Date().toISOString().slice(0, 10);
@@ -193,7 +192,7 @@ let refreshing: Promise<boolean> | null = null;
 
 async function refreshSession(): Promise<boolean> {
   const { refreshToken, setSession, clearSession } = useAppStore.getState();
-  const r = await fetch(`${serverAddress()}/auth/refresh`, {
+  const r = await fetch(`${API_URL}/auth/refresh`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ refreshToken }),
@@ -218,7 +217,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   };
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
 
-  let res = await fetch(`${serverAddress()}${path}`, { ...init, headers });
+  let res = await fetch(`${API_URL}${path}`, { ...init, headers });
   if (res.status === 401 && accessToken && !path.startsWith('/auth/')) {
     if (useAppStore.getState().accessToken === accessToken) {
       await (refreshing ??= refreshSession().finally(() => {
@@ -228,7 +227,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const current = useAppStore.getState().accessToken;
     if (current && current !== accessToken) {
       headers.Authorization = `Bearer ${current}`;
-      res = await fetch(`${serverAddress()}${path}`, { ...init, headers });
+      res = await fetch(`${API_URL}${path}`, { ...init, headers });
     }
   }
   if (!res.ok) throw await errorFrom(res);

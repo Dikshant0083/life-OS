@@ -1,0 +1,14 @@
+# What the app build does not get. Used instead of .gitignore, because the build needs mobile/.env.
+/.git
+/.github
+/.env
+/backend
+/firebase-service-account.json
+/*.pptx
+/*.md
+/mobile/credentials.json
+*.jks
+*.apk
+node_modules
+.expo
+dist
