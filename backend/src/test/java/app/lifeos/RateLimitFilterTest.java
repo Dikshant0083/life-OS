@@ -17,11 +17,17 @@ class RateLimitFilterTest {
         assertThat(status("/api/v1/ai/chat")).isEqualTo(200);
         for (int i = 0; i < 90; i++) status("/api/v1/ai/chat"); // may cross into a new minute, so well over the limit of 40
         assertThat(status("/api/v1/ai/chat")).isEqualTo(429);
+        caller = "203.0.113.7";
+        assertThat(status("/api/v1/ai/chat")).isEqualTo(200); // someone else behind the same Cloudflare address
     }
+
+    private String caller = "203.0.113.5";
 
     private int status(String path) throws Exception {
         var res = new MockHttpServletResponse();
-        filter.doFilter(new MockHttpServletRequest("GET", path), res, new MockFilterChain());
+        var req = new MockHttpServletRequest("GET", path);
+        req.addHeader("CF-Connecting-IP", caller);
+        filter.doFilter(req, res, new MockFilterChain());
         return res.getStatus();
     }
 }

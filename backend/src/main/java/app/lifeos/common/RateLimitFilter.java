@@ -26,7 +26,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
         // Each kind is counted on its own: loading a few screens must not use up the chat's limit
         String kind = path.startsWith("/api/v1/auth/") ? "auth" : path.startsWith("/api/v1/ai/") ? "ai" : "api";
         int limit = switch (kind) { case "auth" -> 30; case "ai" -> 40; default -> 180; };
-        String key = req.getRemoteAddr() + ":" + kind;
+        // Render is behind Cloudflare, so the plain address is a Cloudflare one that many callers share.
+        // Cloudflare refuses requests that bring this header themselves; on a host without Cloudflare it could be faked.
+        String caller = req.getHeader("CF-Connecting-IP");
+        String key = (caller != null ? caller : req.getRemoteAddr()) + ":" + kind;
         long minute = Instant.now().getEpochSecond() / 60;
 
         Window w = windows.compute(key, (k, existing) -> {
