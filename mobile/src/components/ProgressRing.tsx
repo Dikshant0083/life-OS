@@ -26,7 +26,7 @@ export function ProgressRing({ percent, color, track, children }: Props) {
   return (
     <View style={styles.box}>
       <View style={[styles.full, styles.ring, { borderColor: track }]} />
-      {half('right', Math.min(180, degrees))}
+      {degrees > 0 && half('right', Math.min(180, degrees))}
       {degrees > 180 && half('left', degrees)}
       {children}
     </View>
