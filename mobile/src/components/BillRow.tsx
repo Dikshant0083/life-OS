@@ -42,6 +42,8 @@ export function BillRow({ bill, onPress, onPay }: Props) {
   const t = useTheme();
   const settled = isSettled(bill);
   const overdue = bill.effectiveStatus === 'OVERDUE';
+  const payable = onPay !== undefined && !settled && bill.effectiveStatus !== 'PAID';
+  const amount = <Text style={[ui.figure, { color: t.text, fontSize: payable ? 15 : 17 }]}>{formatCurrency(bill.amount, bill.currency)}</Text>;
   return (
     <SurfaceCard style={{ padding: 0 }}>
       <View style={styles.row}>
@@ -51,14 +53,15 @@ export function BillRow({ bill, onPress, onPay }: Props) {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={[styles.name, { color: t.text }]}>{bill.name}</Text>
+            {payable && amount /* beside the button there is no room for both the name and the amount */}
             <Text style={[ui.small, { color: overdue ? t.red : t.textMuted }]}>
               {settled ? 'Next ' : ''}{dayLabel(bill.dueDate)} · {enumLabel(bill.recurrenceFrequency)}
             </Text>
           </View>
-          <Text style={[ui.figure, { color: t.text, fontSize: 17 }]}>{formatCurrency(bill.amount, bill.currency)}</Text>
+          {!payable && amount}
         </Pressable>
         {onPay && settled && <View><Pill label="Paid" bg={t.mintSoft} color={t.mint} /></View>}
-        {onPay && !settled && bill.effectiveStatus !== 'PAID' && (
+        {payable && (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Mark ${bill.name} as paid`}

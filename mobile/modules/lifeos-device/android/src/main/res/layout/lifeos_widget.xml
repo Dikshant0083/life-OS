@@ -30,7 +30,7 @@
       android:contentDescription="Add task"
       android:gravity="center"
       android:text="+"
-      android:textColor="#14201C"
+      android:textColor="#2E2000"
       android:textSize="22sp" />
   </LinearLayout>
 
@@ -50,6 +50,6 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:maxLines="1"
-    android:textColor="#F9B72B"
+    android:textColor="#FFC53D"
     android:textSize="13sp" />
 </LinearLayout>

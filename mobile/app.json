@@ -14,7 +14,7 @@
       "package": "app.lifeos.mobile",
       "permissions": ["android.permission.USE_EXACT_ALARM"],
       "adaptiveIcon": {
-        "backgroundColor": "#0D4A3C",
+        "backgroundColor": "#0F3F91",
         "foregroundImage": "./assets/adaptive-icon.png"
       }
     },
@@ -25,7 +25,7 @@
         "expo-notifications",
         {
           "icon": "./assets/notification-icon.png",
-          "color": "#116350"
+          "color": "#1459C7"
         }
       ],
       [

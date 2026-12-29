@@ -8,39 +8,58 @@ import {
   Text,
   View,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { device } from '../../modules/lifeos-device';
 import { api } from '@/services/api';
+import { nextTask } from '@/services/nextTask';
 import { quoteOfTheDay } from '@/services/quotes';
 import { useTheme } from '@/theme/useTheme';
 import { useAppStore } from '@/store/useAppStore';
-import { daysUntil, formatCurrency, localDate, parseLocalDate } from '@/theme/tokens';
+import { daysUntil, formatCurrency, localDate, parseLocalDate, timeLabel } from '@/theme/tokens';
 import { ui } from '@/theme/styles';
 import { BillRow } from '@/components/BillRow';
 import { SurfaceCard } from '@/components/SurfaceCard';
-import { Pill } from '@/components/Pill';
+import { ProgressRing } from '@/components/ProgressRing';
 import { TaskRow } from '@/components/TaskRow';
 
 const TOOLS = [
   { label: 'Plan day', icon: 'sunny-outline', path: '/day' },
   { label: 'Habits', icon: 'repeat-outline', path: '/habits' },
-  { label: 'Trips', icon: 'airplane-outline', path: '/groups?kind=trips' },
-  { label: 'Split', icon: 'people-outline', path: '/groups?kind=splits' },
   { label: 'Expenses', icon: 'wallet-outline', path: '/expenses' },
+  { label: 'Split', icon: 'people-outline', path: '/groups?kind=splits' },
+  { label: 'Trips', icon: 'airplane-outline', path: '/groups?kind=trips' },
   { label: 'Focus', icon: 'timer-outline', path: '/focus' },
+  { label: 'Limits', icon: 'hourglass-outline', path: '/limits' },
+  { label: 'Places', icon: 'location-outline', path: '/places' },
   { label: 'Week', icon: 'bar-chart-outline', path: '/report' },
   { label: 'Renewals', icon: 'card-outline', path: '/subscriptions' },
-  { label: 'Places', icon: 'location-outline', path: '/places' },
-  { label: 'Limits', icon: 'hourglass-outline', path: '/limits' },
 ] as const;
+
+function Tile({ icon, label, value, onPress }: { icon: 'wallet-outline' | 'card-outline'; label: string; value: string; onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={{ flex: 1 }}>
+      <SurfaceCard style={{ gap: 6, paddingHorizontal: 14 }}>
+        <View style={styles.tileLabel}>
+          <Ionicons name={icon} size={17} color={t.primary} />
+          <Text style={[ui.small, { flex: 1, color: t.textMuted, fontWeight: '600' }]} numberOfLines={1} adjustsFontSizeToFit>{label}</Text>
+        </View>
+        <Text style={[ui.figure, { color: t.text, fontSize: 21 }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+      </SurfaceCard>
+    </Pressable>
+  );
+}
 
 export default function TodayDashboardScreen() {
   const t = useTheme();
   const qc = useQueryClient();
+  const focused = useIsFocused();
+  const user = useAppStore((s) => s.user);
   const startFocus = useAppStore((s) => s.startFocus);
 
   const { data, isLoading, isRefetching, refetch, error } = useQuery({
@@ -84,15 +103,24 @@ export default function TodayDashboardScreen() {
     },
   });
 
-  const summary = !data
-    ? ' '
-    : data.totalTodayCount === 0
-      ? 'Nothing scheduled today'
-      : data.completedTodayCount === data.totalTodayCount
-        ? 'All done for today'
-        : `${data.completedTodayCount} of ${data.totalTodayCount} tasks done`;
   const overdueIds = new Set(data?.overdueTasks.map((task) => task.id));
   const rows = data ? [...data.overdueTasks, ...data.todayTasks.filter((task) => !overdueIds.has(task.id))] : [];
+
+  const next = nextTask(rows);
+  const nextDue = next?.dueAt ? new Date(next.dueAt) : null;
+  const nextIsLate = nextDue !== null && nextDue < new Date();
+
+  const bills = data ? [...data.dueTodayBills, ...data.upcomingBills] : [];
+  const billsThisWeek =
+    bills.length === 0
+      ? 'None'
+      : bills.every((b) => b.currency === bills[0].currency)
+        ? formatCurrency(bills.reduce((sum, b) => sum + b.amount, 0), bills[0].currency)
+        : `${bills.length} bills`;
+
+  // From the phone's clock: the greeting saved from the last visit can be hours old
+  const hour = new Date().getHours();
+  const greeting = `Good ${hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'}${user ? `,\n${user.fullName.split(' ')[0]}` : ''}`;
 
   useEffect(() => {
     if (!data) return;
@@ -109,15 +137,16 @@ export default function TodayDashboardScreen() {
   }, [data]);
 
   return (
-    <SafeAreaView style={[ui.safe, { backgroundColor: t.bg }]} edges={['top']}>
+    <SafeAreaView style={[ui.safe, { backgroundColor: t.hero }]} edges={['top']}>
+      {focused && <StatusBar style="light" />}
       <ScrollView
-        contentContainerStyle={ui.scroll}
+        style={{ backgroundColor: t.bg }}
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refresh} tintColor={t.primary} />}
       >
-        <View style={[ui.hero, { backgroundColor: t.hero }]}>
+        <View style={[styles.header, { backgroundColor: t.hero }]}>
           <View style={ui.row}>
-            <Text style={[ui.label, { color: t.onHeroMuted }]}>
-              {parseLocalDate(data?.todayDate ?? localDate()).toLocaleDateString('en-IN', {
+            <Text style={[ui.label, { flex: 1, color: t.onHeroMuted }]}>
+              {parseLocalDate(localDate()).toLocaleDateString('en-IN', {
                 weekday: 'long',
                 day: 'numeric',
                 month: 'long',
@@ -125,152 +154,204 @@ export default function TodayDashboardScreen() {
             </Text>
             <Pressable
               accessibilityRole="button"
+              accessibilityLabel="Ask the assistant"
+              onPress={() => router.push('/assistant')}
+              style={styles.headerButton}
+            >
+              <Ionicons name="sparkles" size={20} color={t.accent} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
               accessibilityLabel={unread ? `Notifications, ${unread} unread` : 'Notifications'}
               onPress={() => router.push('/notifications')}
-              style={styles.bell}
+              style={styles.headerButton}
             >
-              <Ionicons name="notifications-outline" size={24} color={t.onHero} />
+              <Ionicons name="notifications-outline" size={22} color={t.onHero} />
               {unread > 0 && <View style={[styles.bellDot, { backgroundColor: t.accent, borderColor: t.hero }]} />}
             </Pressable>
           </View>
-          <Text style={[ui.h1, { color: t.onHero }]}>{data?.greeting || 'Welcome to LifeOS'}</Text>
-          <Text style={[ui.body, { color: t.onHero, marginTop: 8 }]}>{summary}</Text>
-          {data && data.totalTodayCount > 0 && (
-            <View style={[styles.track, { backgroundColor: 'rgba(255, 255, 255, 0.22)' }]}>
-              <View style={[styles.fill, { backgroundColor: t.accent, width: `${data.completionPercent}%` }]} />
-            </View>
-          )}
+          <View style={ui.row}>
+            <Text style={[ui.h1, { flex: 1, color: t.onHero }]}>{greeting}</Text>
+            {data && data.totalTodayCount > 0 && (
+              <View accessible accessibilityLabel={`${data.completedTodayCount} of ${data.totalTodayCount} tasks done`}>
+                <ProgressRing percent={data.completionPercent} color={t.accent} track="rgba(255, 255, 255, 0.22)">
+                  <Text maxFontSizeMultiplier={1.1} style={[styles.ringCount, { color: t.onHero }]}>
+                    {data.completedTodayCount} of {data.totalTodayCount}
+                  </Text>
+                  <Text maxFontSizeMultiplier={1.1} style={{ color: t.onHeroMuted, fontSize: 12 }}>done</Text>
+                </ProgressRing>
+              </View>
+            )}
+          </View>
         </View>
 
-        <Text style={[styles.quote, { color: t.textMuted }]}>{quoteOfTheDay()}</Text>
-
-        {isLoading && !data && (
-          <SurfaceCard style={{ alignItems: 'center', paddingVertical: 28 }}>
-            <ActivityIndicator color={t.primary} />
-          </SurfaceCard>
-        )}
-
-        {error && !data && (
-          <SurfaceCard style={{ backgroundColor: t.redSoft }}>
-            <Text style={[ui.label, { color: t.red }]}>Could not load your day. {error.message}</Text>
-            <Pressable accessibilityRole="button" onPress={() => refetch()} style={ui.button}>
-              <Text style={[ui.buttonText, { color: t.red }]}>Try again</Text>
-            </Pressable>
-          </SurfaceCard>
-        )}
-
-        {data && (
-          <>
-            <Pressable accessibilityRole="button" onPress={() => router.push('/assistant')}>
-              <SurfaceCard style={styles.brief}>
-                <View style={[styles.briefIcon, { backgroundColor: t.accent }]}>
-                  <Ionicons name="sparkles" size={18} color={t.onAccent} />
-                </View>
-                <View style={{ flex: 1, gap: 4 }}>
-                  <Text style={[ui.body, { color: t.text }]}>{data.aiDailySuggestion}</Text>
-                  <Text style={[ui.label, { color: t.primary }]}>Ask the assistant</Text>
-                </View>
-              </SurfaceCard>
-            </Pressable>
-
-            <Pressable accessibilityRole="button" onPress={() => router.push('/expenses')}>
-              <SurfaceCard style={ui.row}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[ui.label, { color: t.textMuted }]}>Spent this month</Text>
-                  <Text style={[ui.figure, { color: t.text, fontSize: 22 }]}>
-                    {money ? formatCurrency(money.spent, money.currency) : '–'}
-                  </Text>
-                </View>
-                <Ionicons name="chevron-forward" size={20} color={t.textMuted} />
-              </SurfaceCard>
-            </Pressable>
-
-            <SurfaceCard style={styles.tools}>
-              {TOOLS.map((tool) => (
-                <Pressable key={tool.label} accessibilityRole="button" onPress={() => router.push(tool.path)} style={styles.tool}>
-                  <View style={[styles.toolIcon, { backgroundColor: t.primarySoft }]}>
-                    <Ionicons name={tool.icon} size={22} color={t.primary} />
-                  </View>
-                  <Text style={[ui.small, { color: t.text, fontWeight: '600' }]}>{tool.label}</Text>
-                </Pressable>
-              ))}
+        <View style={[ui.scroll, styles.content]}>
+          {isLoading && !data && (
+            <SurfaceCard style={[styles.next, { justifyContent: 'center' }]}>
+              <ActivityIndicator color={t.primary} />
             </SurfaceCard>
+          )}
 
-            {nextTrip && (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => router.push({ pathname: '/group/[id]', params: { id: nextTrip.id } })}
-              >
-                <View style={[styles.trip, { backgroundColor: t.accent }]}>
-                  <Ionicons name="airplane" size={24} color={t.onAccent} />
-                  <Text style={{ flex: 1, color: t.onAccent, fontSize: 16, fontWeight: '700' }}>
-                    {daysLeft === 0
-                      ? `Today is the day! Have an amazing trip to ${nextTrip.destination || nextTrip.name}`
-                      : `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left. ${nextTrip.destination || nextTrip.name} is calling you!`}
-                  </Text>
-                </View>
+          {error && !data && (
+            <SurfaceCard style={{ backgroundColor: t.redSoft }}>
+              <Text style={[ui.label, { color: t.red }]}>Could not load your day. {error.message}</Text>
+              <Pressable accessibilityRole="button" onPress={() => refetch()} style={ui.button}>
+                <Text style={[ui.buttonText, { color: t.red }]}>Try again</Text>
               </Pressable>
-            )}
-
-            {data.dueTodayBills.length > 0 && <Text style={[ui.section, { color: t.text }]}>Bills due today</Text>}
-            {data.dueTodayBills.map((bill) => (
-              <BillRow key={bill.id} bill={bill} onPay={() => payBillMutation.mutate(bill.id)} />
-            ))}
-
-            <View style={[ui.row, { marginTop: 8 }]}>
-              <Text style={[ui.section, { color: t.text, marginTop: 0 }]}>Your tasks</Text>
-              {data.overdueTasks.length > 0 && (
-                <Pill label={`${data.overdueTasks.length} overdue`} bg={t.redSoft} color={t.red} />
-              )}
-            </View>
-            <SurfaceCard style={{ paddingVertical: 4 }}>
-              {rows.length === 0 ? (
-                <View style={styles.emptyBox}>
-                  <Ionicons name="checkmark-circle-outline" size={32} color={t.mint} />
-                  <Text style={[ui.section, { color: t.text, marginTop: 0 }]}>You are all clear</Text>
-                  <Text style={[ui.body, { color: t.textMuted, textAlign: 'center' }]}>
-                    Tap + to add a task, or ask the assistant to plan your day.
-                  </Text>
-                </View>
-              ) : (
-                rows.map((task, i) => (
-                  <TaskRow
-                    key={task.id}
-                    task={task}
-                    last={i === rows.length - 1}
-                    onComplete={(id) => completeMutation.mutate(id)}
-                    onFocus={(tk) => startFocus(tk.id, tk.title, tk.durationMinutes || 25)}
-                  />
-                ))
-              )}
             </SurfaceCard>
+          )}
 
-            <Text style={[ui.section, { color: t.text }]}>Coming up</Text>
-            <Text style={[ui.body, { color: t.textMuted, marginTop: -8 }]}>
-              {data.tomorrowTaskCount === 1 ? '1 task' : `${data.tomorrowTaskCount} tasks`} tomorrow
-              {data.upcomingBills.length === 0 ? ', no bills in the next 7 days' : ''}
-            </Text>
-            {data.upcomingBills.slice(0, 3).map((bill) => (
-              <BillRow key={bill.id} bill={bill} onPress={() => router.push('/(tabs)/bills')} />
-            ))}
-          </>
-        )}
+          {data && (
+            <>
+              <SurfaceCard style={styles.next}>
+                {next ? (
+                  <>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={[ui.label, { color: nextIsLate ? t.red : t.primary }]}>
+                        {nextIsLate ? 'Overdue' : nextDue ? `Next, at ${timeLabel(nextDue)}` : 'Next'}
+                      </Text>
+                      <Text style={[ui.section, { color: t.text, marginTop: 0 }]} numberOfLines={2}>{next.title}</Text>
+                    </View>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Focus on ${next.title}`}
+                      onPress={() => startFocus(next.id, next.title, next.durationMinutes || 25)}
+                      style={[styles.focus, { backgroundColor: t.accent }]}
+                    >
+                      <Ionicons name="timer-outline" size={18} color={t.onAccent} />
+                      <Text style={{ color: t.onAccent, fontSize: 15, fontWeight: '700' }}>Focus</Text>
+                    </Pressable>
+                  </>
+                ) : (
+                  <>
+                    <Ionicons name="checkmark-circle-outline" size={32} color={t.mint} />
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={[ui.section, { color: t.text, marginTop: 0 }]}>
+                        {rows.length > 0 ? 'All done for today' : 'You are all clear'}
+                      </Text>
+                      <Text style={[ui.small, { color: t.textMuted }]}>
+                        Tap + to add a task, or ask the assistant to plan your day.
+                      </Text>
+                    </View>
+                  </>
+                )}
+              </SurfaceCard>
+
+              <View style={styles.tiles}>
+                <Tile
+                  icon="wallet-outline"
+                  label="Spent this month"
+                  value={money ? formatCurrency(Math.round(money.spent), money.currency) : '–'}
+                  onPress={() => router.push('/expenses')}
+                />
+                <Tile icon="card-outline" label="Bills this week" value={billsThisWeek} onPress={() => router.push('/(tabs)/bills')} />
+              </View>
+
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tools} contentContainerStyle={styles.toolsRow}>
+                {TOOLS.map((tool) => (
+                  <Pressable key={tool.label} accessibilityRole="button" onPress={() => router.push(tool.path)} style={styles.tool}>
+                    <View style={[styles.toolIcon, { backgroundColor: t.primarySoft }]}>
+                      <Ionicons name={tool.icon} size={23} color={t.primary} />
+                    </View>
+                    <Text style={[ui.small, { color: t.text, fontWeight: '600' }]} numberOfLines={1}>{tool.label}</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+
+              {nextTrip && (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => router.push({ pathname: '/group/[id]', params: { id: nextTrip.id } })}
+                >
+                  <View style={[styles.trip, { backgroundColor: t.accent }]}>
+                    <Ionicons name="airplane" size={24} color={t.onAccent} />
+                    <Text style={{ flex: 1, color: t.onAccent, fontSize: 16, fontWeight: '700' }}>
+                      {daysLeft === 0
+                        ? `Today is the day! Have an amazing trip to ${nextTrip.destination || nextTrip.name}`
+                        : `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left. ${nextTrip.destination || nextTrip.name} is calling you!`}
+                    </Text>
+                  </View>
+                </Pressable>
+              )}
+
+              {data.dueTodayBills.length > 0 && <Text style={[ui.section, { color: t.text }]}>Bills due today</Text>}
+              {data.dueTodayBills.map((bill) => (
+                <BillRow key={bill.id} bill={bill} onPay={() => payBillMutation.mutate(bill.id)} />
+              ))}
+
+              {rows.length > 0 && (
+                <>
+                  <View style={[ui.row, { marginTop: 8 }]}>
+                    <Text style={[ui.section, { color: t.text, marginTop: 0 }]}>Today</Text>
+                    {data.overdueTasks.length > 0 && (
+                      <Text style={[ui.label, { color: t.red }]}>{data.overdueTasks.length} overdue</Text>
+                    )}
+                  </View>
+                  <SurfaceCard style={{ paddingVertical: 4 }}>
+                    {rows.map((task, i) => (
+                      <TaskRow
+                        key={task.id}
+                        task={task}
+                        last={i === rows.length - 1}
+                        onComplete={(id) => completeMutation.mutate(id)}
+                        onFocus={(tk) => startFocus(tk.id, tk.title, tk.durationMinutes || 25)}
+                      />
+                    ))}
+                  </SurfaceCard>
+                </>
+              )}
+
+              <Text style={[ui.section, { color: t.text }]}>Coming up</Text>
+              <Text style={[ui.body, { color: t.textMuted, marginTop: -8 }]}>
+                {data.tomorrowTaskCount === 1 ? '1 task' : `${data.tomorrowTaskCount} tasks`} tomorrow
+                {data.upcomingBills.length === 0 ? ', no bills in the next 7 days' : ''}
+              </Text>
+              {data.upcomingBills.slice(0, 3).map((bill) => (
+                <BillRow key={bill.id} bill={bill} onPress={() => router.push('/(tabs)/bills')} />
+              ))}
+            </>
+          )}
+
+          <Text style={[styles.quote, { color: t.textMuted }]}>{quoteOfTheDay()}</Text>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  tools: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 4, rowGap: 14 },
-  tool: { width: '20%', alignItems: 'center', gap: 6 },
-  toolIcon: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  trip: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 20, padding: 16 },
-  bell: { width: 44, height: 44, margin: -10, alignItems: 'center', justifyContent: 'center' },
+  header: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 58, gap: 12, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
+  headerButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+  },
   bellDot: { position: 'absolute', top: 9, right: 10, width: 11, height: 11, borderRadius: 6, borderWidth: 2 },
+  ringCount: { fontSize: 14, fontWeight: '700' },
+  content: { paddingTop: 0, marginTop: -40 },
+  next: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 80,
+    borderRadius: 22,
+    elevation: 4,
+    shadowColor: '#0F3F91',
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 5 },
+  },
+  focus: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingHorizontal: 16, borderRadius: 22 },
+  tiles: { flexDirection: 'row', gap: 12 },
+  tileLabel: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  // Runs to the edges of the screen, so a cut-off shortcut shows that the row slides
+  tools: { marginHorizontal: -18, flexGrow: 0 },
+  toolsRow: { paddingHorizontal: 14 },
+  tool: { width: 64, alignItems: 'center', gap: 6 },
+  toolIcon: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+  trip: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 20, padding: 16 },
   quote: { fontSize: 16, lineHeight: 23, fontStyle: 'italic', textAlign: 'center', paddingHorizontal: 12, paddingVertical: 4 },
-  track: { height: 8, borderRadius: 4, overflow: 'hidden', marginTop: 4 },
-  fill: { height: 8, borderRadius: 4 },
-  brief: { flexDirection: 'row', gap: 12 },
-  briefIcon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
-  emptyBox: { alignItems: 'center', paddingVertical: 24, gap: 6 },
 });

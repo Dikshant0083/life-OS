@@ -10,7 +10,7 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
-    "test": "node --test src/services/bankSms.test.mjs"
+    "test": "node --test src/services/bankSms.test.mjs src/services/nextTask.test.mjs"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
