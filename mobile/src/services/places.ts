@@ -35,7 +35,7 @@ async function register(): Promise<void> {
   }
 }
 
-// Runs even when the app is closed, so it must be defined as soon as the app's code loads
+// Runs even when the app is closed, so it must be defined as soon as the app's code loads: see index.js
 if (device) {
   TaskManager.defineTask<{ eventType: Location.GeofencingEventType; region: Location.LocationRegion }>(TASK, async ({ data, error }) => {
     if (error) return;
@@ -67,7 +67,16 @@ export async function askForLocation(): Promise<boolean> {
 }
 
 export async function here(): Promise<Location.LocationObjectCoords> {
-  return (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High })).coords;
+  const recent = await Location.getLastKnownPositionAsync({ maxAge: 60_000, requiredAccuracy: 50 });
+  if (recent) return recent.coords;
+  try {
+    return (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High })).coords;
+  } catch {
+    // Indoors the phone may not get a new position; one from the last minutes is still good enough
+    const older = await Location.getLastKnownPositionAsync({ maxAge: 600_000, requiredAccuracy: RADIUS });
+    if (older) return older.coords;
+    throw new Error('Could not find where you are. Turn on Location on your phone, go near a window and try again.');
+  }
 }
 
 /** The first match for a typed address, or null. */
@@ -85,10 +94,12 @@ function isInside(p: { latitude: number; longitude: number }, me: { latitude: nu
   return Math.hypot(north, east) <= RADIUS;
 }
 
-export async function addPlace(input: Omit<PlaceReminder, 'id' | 'on' | 'inside'>): Promise<void> {
+/** Says whether the user is at that place now. */
+export async function addPlace(input: Omit<PlaceReminder, 'id' | 'on' | 'inside'>): Promise<boolean> {
   const inside = isInside(input, await here());
   write([{ ...input, id: String(Date.now()), on: true, inside }, ...getPlaces()]);
   await register();
+  return inside;
 }
 
 export async function setPlaceOn(id: string, on: boolean): Promise<void> {

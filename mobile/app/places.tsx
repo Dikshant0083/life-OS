@@ -163,14 +163,18 @@ export default function PlacesScreen() {
           disabled={!canSave}
           onPress={() =>
             change.mutate(
-              () =>
-                addPlace({
+              async () => {
+                const inside = await addPlace({
                   text: text.trim(),
                   when,
                   place: query.trim() || spot!.label,
                   latitude: spot!.latitude,
                   longitude: spot!.longitude,
-                }),
+                });
+                if (inside && when === 'ARRIVE') {
+                  Alert.alert('You are already here', 'Saved. It will remind you the next time you arrive, after you have been away.');
+                }
+              },
               { onSuccess: () => setFormOpen(false) },
             )
           }
