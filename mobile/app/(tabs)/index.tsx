@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -62,7 +62,7 @@ export default function TodayDashboardScreen() {
   const user = useAppStore((s) => s.user);
   const startFocus = useAppStore((s) => s.startFocus);
 
-  const { data, isLoading, isRefetching, refetch, error } = useQuery({
+  const { data, isLoading, refetch, error } = useQuery({
     queryKey: ['dashboard'],
     queryFn: api.getDashboard,
   });
@@ -84,7 +84,12 @@ export default function TodayDashboardScreen() {
     .sort((a, b) => a.startDate!.localeCompare(b.startDate!))[0];
   const daysLeft = nextTrip ? daysUntil(nextTrip.startDate!) : 0;
   const unread = notifications.filter((n) => !n.read).length;
-  const refresh = () => void Promise.all([refetch(), refetchMoney(), refetchNotifications()]);
+  // Only a pull shows the circle: a sleeping server would keep it turning over a day that is already on the screen
+  const [pulling, setPulling] = useState(false);
+  const refresh = () => {
+    setPulling(true);
+    void Promise.all([refetch(), refetchMoney(), refetchNotifications()]).finally(() => setPulling(false));
+  };
 
   const completeMutation = useMutation({
     mutationFn: (id: string) => api.completeTask(id, 0),
@@ -141,7 +146,7 @@ export default function TodayDashboardScreen() {
       {focused && <StatusBar style="light" />}
       <ScrollView
         style={{ backgroundColor: t.bg }}
-        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refresh} tintColor={t.primary} />}
+        refreshControl={<RefreshControl refreshing={pulling} onRefresh={refresh} tintColor={t.primary} />}
       >
         <View style={[styles.header, { backgroundColor: t.hero }]}>
           <View style={ui.row}>

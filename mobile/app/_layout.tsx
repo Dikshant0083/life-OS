@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -12,7 +12,7 @@ import { QuickCaptureModal } from '@/components/QuickCaptureModal';
 import { logFocusSessions } from '@/services/focusLog';
 import { scheduleReminders } from '@/services/notifications';
 import { watchPlacesOf } from '@/services/places';
-import { forgetScreens, restoreScreens, saveScreens } from '@/services/savedScreens';
+import { forgetScreens, KEEP_SCREENS, restoreScreens, saveScreens } from '@/services/savedScreens';
 import { syncSms } from '@/services/smsExpenses';
 import { device } from '../modules/lifeos-device';
 
@@ -36,6 +36,7 @@ const queryClient: QueryClient = new QueryClient({
     queries: {
       retry: 1,
       staleTime: 20_000,
+      gcTime: KEEP_SCREENS, // the default forgets a closed screen after 5 minutes, and then its saved copy too
     },
   },
 });
@@ -71,6 +72,7 @@ export default function RootLayout() {
     };
     refresh();
     const sub = AppState.addEventListener('change', (state) => {
+      focusManager.setFocused(state === 'active'); // the open screens update when you come back
       if (state === 'active') {
         refresh();
         // Android forgets the places when Location is switched off
