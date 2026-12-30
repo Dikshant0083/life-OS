@@ -2,6 +2,7 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { device } from '../../modules/lifeos-device';
 import { showNow } from '@/services/notifications';
+import { allow } from '@/services/permissions';
 
 const TASK = 'lifeos-places';
 const USER = 'user';
@@ -62,28 +63,50 @@ export async function watchPlacesOf(userId: string | undefined): Promise<void> {
 }
 
 export async function askForLocation(): Promise<boolean> {
-  if (!(await Location.requestForegroundPermissionsAsync()).granted) return false;
-  return (await Location.requestBackgroundPermissionsAsync()).granted;
+  if (!(await allow(Location.getForegroundPermissionsAsync, Location.requestForegroundPermissionsAsync))) return false;
+  return allow(Location.getBackgroundPermissionsAsync, Location.requestBackgroundPermissionsAsync);
+}
+
+/** The phone's location services do not always answer; undefined after that many seconds, or when they fail. */
+const within = <T>(seconds: number, work: Promise<T>): Promise<T | undefined> =>
+  Promise.race([work.catch(() => undefined), new Promise<undefined>((done) => setTimeout(done, seconds * 1000))]);
+
+/** Opens Android's own "turn on Location" question when it is off. */
+async function turnLocationOn(): Promise<void> {
+  await Location.enableNetworkProviderAsync().catch(() => {}); // refused: GPS alone may still be on
+  if (!(await Location.hasServicesEnabledAsync())) {
+    throw new Error('Location is off on your phone. Swipe down from the top, turn on Location and try again.');
+  }
+}
+
+/** null when the phone cannot tell, which is common indoors. */
+async function findMe(): Promise<Location.LocationObjectCoords | null> {
+  await turnLocationOn();
+  const now = (accuracy: Location.Accuracy) => Location.getCurrentPositionAsync({ accuracy, mayShowUserSettingsDialog: false });
+  const recent = await within(5, Location.getLastKnownPositionAsync({ maxAge: 60_000, requiredAccuracy: 50 }));
+  if (recent) return recent.coords;
+  const exact = await within(15, now(Location.Accuracy.High));
+  if (exact) return exact.coords;
+  // Without a clear sky, Wi-Fi or a position from the last minutes is still good enough
+  const rough = await within(10, now(Location.Accuracy.Balanced));
+  if (rough && (rough.coords.accuracy ?? RADIUS) <= RADIUS) return rough.coords;
+  const older = await within(5, Location.getLastKnownPositionAsync({ maxAge: 600_000, requiredAccuracy: RADIUS }));
+  return older?.coords ?? null;
 }
 
 export async function here(): Promise<Location.LocationObjectCoords> {
-  const recent = await Location.getLastKnownPositionAsync({ maxAge: 60_000, requiredAccuracy: 50 });
-  if (recent) return recent.coords;
-  try {
-    return (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High })).coords;
-  } catch {
-    // Indoors the phone may not get a new position; one from the last minutes is still good enough
-    const older = await Location.getLastKnownPositionAsync({ maxAge: 600_000, requiredAccuracy: RADIUS });
-    if (older) return older.coords;
-    throw new Error('Could not find where you are. Turn on Location on your phone, go near a window and try again.');
-  }
+  const me = await findMe();
+  if (!me) throw new Error('Your phone could not find where you are. Go near a window and try again, or search the place by name.');
+  return me;
 }
 
 /** The first match for a typed address, or null. */
 export async function findPlace(query: string): Promise<{ latitude: number; longitude: number; label: string } | null> {
-  const [found] = await Location.geocodeAsync(query);
+  const matches = await within(15, Location.geocodeAsync(query));
+  if (!matches) throw new Error('The place search is not answering. Check your internet and try again.');
+  const [found] = matches;
   if (!found) return null;
-  const [address] = await Location.reverseGeocodeAsync(found);
+  const address = (await within(5, Location.reverseGeocodeAsync(found)))?.[0];
   return { latitude: found.latitude, longitude: found.longitude, label: address?.formattedAddress ?? query };
 }
 
@@ -96,14 +119,15 @@ function isInside(p: { latitude: number; longitude: number }, me: { latitude: nu
 
 /** Says whether the user is at that place now. */
 export async function addPlace(input: Omit<PlaceReminder, 'id' | 'on' | 'inside'>): Promise<boolean> {
-  const inside = isInside(input, await here());
+  const me = await findMe();
+  const inside = me !== null && isInside(input, me); // a searched place can be saved without knowing where you are
   write([{ ...input, id: String(Date.now()), on: true, inside }, ...getPlaces()]);
   await register();
   return inside;
 }
 
 export async function setPlaceOn(id: string, on: boolean): Promise<void> {
-  const me = on ? await here() : null;
+  const me = on ? await findMe() : null;
   write(getPlaces().map((p) => (p.id === id ? { ...p, on, inside: me ? isInside(p, me) : p.inside } : p)));
   await register();
 }

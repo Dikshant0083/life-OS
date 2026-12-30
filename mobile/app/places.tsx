@@ -45,7 +45,9 @@ export default function PlacesScreen() {
   });
 
   const openForm = async () => {
-    if (!(await askForLocation())) {
+    setFormOpen(false); // so that every tap opens it again
+    const allowed = await askForLocation().catch(() => false);
+    if (!allowed) {
       Alert.alert('Location is needed', 'To remind you when the app is closed, set Location to "Allow all the time" for LifeOS.', [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Open settings', onPress: () => Linking.openSettings() },

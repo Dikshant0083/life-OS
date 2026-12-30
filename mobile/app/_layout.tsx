@@ -71,8 +71,11 @@ export default function RootLayout() {
     };
     refresh();
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') refresh();
-      else if (useAppStore.getState().user) saveScreens(queryClient, userId);
+      if (state === 'active') {
+        refresh();
+        // Android forgets the places when Location is switched off
+        watchPlacesOf(userId).catch((e) => console.warn('Place reminders are off:', e));
+      } else if (useAppStore.getState().user) saveScreens(queryClient, userId);
     });
     return () => sub.remove();
   }, [hydrated, userId]);

@@ -4,6 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '@/services/api';
+import { allow } from '@/services/permissions';
 import { useTheme } from '@/theme/useTheme';
 import { ui } from '@/theme/styles';
 import { dayLabel, localDate } from '@/theme/tokens';
@@ -28,7 +29,7 @@ export function BillPhotos({ billId }: { billId: string }) {
 
   const addMutation = useMutation({
     mutationFn: async (source: 'camera' | 'library') => {
-      if (source === 'camera' && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
+      if (source === 'camera' && !(await allow(ImagePicker.getCameraPermissionsAsync, ImagePicker.requestCameraPermissionsAsync))) {
         throw new Error('Allow camera access in your phone settings to take a photo.');
       }
       const picked = await (source === 'camera' ? ImagePicker.launchCameraAsync(OPTIONS) : ImagePicker.launchImageLibraryAsync(OPTIONS));

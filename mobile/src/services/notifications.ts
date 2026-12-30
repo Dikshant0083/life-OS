@@ -1,6 +1,7 @@
 import { Alert, Linking, Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { api } from '@/services/api';
+import { allow } from '@/services/permissions';
 
 const supported = Platform.OS !== 'web';
 
@@ -33,7 +34,7 @@ export function scheduleReminders(): Promise<void> {
     const reminders = await api.getReminders();
     if (!supported) return;
     await createChannel(); // Android 13+ only shows the permission prompt once a channel exists
-    const { granted } = await Notifications.requestPermissionsAsync();
+    const granted = await allow(Notifications.getPermissionsAsync, Notifications.requestPermissionsAsync);
     if (!granted) return;
     await Notifications.cancelAllScheduledNotificationsAsync();
     for (const { title, body, at } of reminders) {
@@ -48,7 +49,7 @@ export function remindOfTask(title: string, at: Date): Promise<void> {
   last = last.catch(() => {}).then(async () => {
     if (!supported || at <= new Date()) return;
     await createChannel();
-    const { granted } = await Notifications.requestPermissionsAsync();
+    const granted = await allow(Notifications.getPermissionsAsync, Notifications.requestPermissionsAsync);
     if (granted) return void (await ringAt('Task reminder', title, at));
     Alert.alert('Notifications are off', 'Your task is saved, but the phone cannot remind you until you allow notifications for LifeOS.', [
       { text: 'Not now', style: 'cancel' },
